@@ -6,7 +6,9 @@ Ultra-responsive, client-side keystroke metrics studio. Track interactive typing
 💼 SkillCraft Technology Internship Project | Cyber Security Task #4
 
 
+
 🎯 Main Goal
+
 To provide a 100% private, serverless sandbox for capturing and monitoring keystroke dynamics locally. By processing all input event payloads entirely on the client side, the Telemetry Keystroke Analyzer demonstrates secure input logging without exposing raw string telemetry to network intercepts or remote server databases.
 
 
