@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Keystroke Analyzer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard">
+    <div class="header-section">
+        <h2>Telemetry <span>Keystroke Tracker</span></h2>
+        <p class="subtitle">Secure local sandboxed testing environment.<br> Cross-platform framework matches desktop interrupts and mobile buffer streams.</p>
+    </div>
+    
+    <div class="stats-grid">
+        <div id="cardTotal" class="stat-card">
+            <div class="stat-label">Total Logs</div>
+            <div id="statTotal" class="stat-value">0</div>
+        </div>
+        <div id="cardLast" class="stat-card">
+            <div class="stat-label">Current Buffer</div>
+            <div id="statLast" class="stat-value">-</div>
+        </div>
+        <div id="cardSpecial" class="stat-card">
+            <div class="stat-label">Special/Symbols</div>
+            <div id="statSpecial" class="stat-value">0</div>
+        </div>
+        <div id="cardLatency" class="stat-card">
+            <div class="stat-label">Latency (ms)</div>
+            <div id="statLatency" class="stat-value">0</div>
+        </div>
+    </div>
+
+    <div class="input-group">
+        <textarea id="typingArea" placeholder="Begin typing here to pipe telemetry logs down to the stream panel..."></textarea>
+    </div>
+    
+    <div class="controls">
+        <button id="downloadBtn" class="btn-download">💾 Export Session File</button>
+        <button id="resetBtn" class="btn-reset">🗑️ System Reset</button>
+    </div>
+    
+    <div class="terminal-header">
+        <div class="terminal-dots">
+            <div class="dot red"></div>
+            <div class="dot yellow"></div>
+            <div class="dot green"></div>
+        </div>
+        <div>telemetry_stream_monitor.log</div>
+    </div>
+    <div id="logBox" class="log-box">> Core listeners online. Awaiting focus mutations...</div>
+    
+    <div id="fallbackAnchor"></div>
+</div>
+
+<div id="toast" class="toast">Action Verified!</div>
+
+<script>
+    const typingArea = document.getElementById('typingArea');
+    const logBox = document.getElementById('logBox');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const toast = document.getElementById('toast');
+    const fallbackAnchor = document.getElementById('fallbackAnchor');
+
+    const statTotal = document.getElementById('statTotal');
+    const statLast = document.getElementById('statLast');
+    const statSpecial = document.getElementById('statSpecial');
+    const statLatency = document.getElementById('statLatency');
+    
+    const cardTotal = document.getElementById('cardTotal');
+    const cardLast = document.getElementById('cardLast');
+    const cardSpecial = document.getElementById('cardSpecial');
+    const cardLatency = document.getElementById('cardLatency');
+
+    let keystrokeHistory = [];
+    let totalCount = 0;
+    let specialCount = 0;
+    let lastTextValue = ""; 
+    let lastInputTime = null; 
+    typingArea.addEventListener('input', (event) => {
+        if(totalCount === 0) logBox.textContent = '';
+
+        const currentTextValue = typingArea.value;
+        const timestamp = new Date().toLocaleTimeString();
+        const currentTime = performance.now(); 
+        
+        let latency = 0;
+        let keyName = "";
+        let flashCard = cardTotal;
+        if (lastInputTime !== null) {
+            latency = Math.round(currentTime - lastInputTime);
+        }
+        lastInputTime = currentTime; 
+        if (currentTextValue.length < lastTextValue.length) {
+            keyName = "[Del/Backspace]";
+            specialCount++;
+            statSpecial.textContent = specialCount;
+            flashCard = cardSpecial;
+        } 
+        else {
+            const addedChars = currentTextValue.substring(lastTextValue.length);
+            
+            if (addedChars === " ") {
+                keyName = "Space";
+            } else if (addedChars === "") {
+                keyName = "[System Mutation]";
+            } else {
+                keyName = addedChars;
+                const specialCharRegex = /[^a-zA-Z0-9]/;
+                if (specialCharRegex.test(addedChars)) {
+                    specialCount++;
+                    statSpecial.textContent = specialCount;
+                    flashCard = cardSpecial;
+                } else {
+                    flashCard = cardLast;
+                }
+            }
+        }
+
+        lastTextValue = currentTextValue;
+        totalCount++;
+        statTotal.textContent = totalCount;
+        statLast.textContent = keyName;
+        statLatency.textContent = latency;
+
+        flashCard.classList.add('active');
+        cardLatency.classList.add('active');
+        setTimeout(() => {
+            flashCard.classList.remove('active');
+            cardLatency.classList.remove('active');
+        }, 200);
+        const logEntry = `[${timestamp}] AUDIT -> MUTATION: "${keyName}" | LATENCY: ${latency}ms | BUFFER_SIZE: ${currentTextValue.length} bytes\n`;
+        keystrokeHistory.push(logEntry);
+        logBox.textContent += logEntry;
+        
+        logBox.scrollTop = logBox.scrollHeight;
+    });
+    resetBtn.addEventListener('click', () => {
+        keystrokeHistory = [];
+        totalCount = 0;
+        specialCount = 0;
+        lastTextValue = "";
+        lastInputTime = null;
+
+        typingArea.value = '';
+        logBox.textContent = '> System structures purged. Monitoring engine re-primed...';
+        statTotal.textContent = '0';
+        statLast.textContent = '-';
+        statSpecial.textContent = '0';
+        statLatency.textContent = '0';
+
+        const existingFallback = document.getElementById('manualFallbackBlock');
+        if (existingFallback) existingFallback.remove();
+
+        showToast("Telemetry metrics reset successfully.");
+    });
+    downloadBtn.addEventListener('click', () => {
+        if (keystrokeHistory.length === 0) {
+            alert("No telemetry records present! Enter inputs inside the console matrix first.");
+            return;
+        }
+
+        const userConfirmed = confirm("Do you want to confirm telemetry session data extraction?");
+        
+        if (userConfirmed) {
+            const fileContent = keystrokeHistory.join('');
+            
+            try {
+                const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                
+                const tempLink = document.createElement('a');
+                tempLink.href = url;
+                tempLink.download = 'telemetry_session_keystrokes.txt';
+                document.body.appendChild(tempLink);
+                tempLink.click();
+                
+                setTimeout(() => {
+                    document.body.removeChild(tempLink);
+                    URL.revokeObjectURL(url);
+                }, 120);
+
+                showToast("System download triggered.");
+                
+                const existingFallback = document.getElementById('manualFallbackBlock');
+                if (existingFallback) existingFallback.remove();
+
+            } catch (error) {
+                console.log("Direct storage write blocked by preview container environment.");
+                
+                let fallbackWrapper = document.getElementById('manualFallbackBlock');
+                if (!fallbackWrapper) {
+                    fallbackWrapper = document.createElement('div');
+                    fallbackWrapper.id = 'manualFallbackBlock';
+                    fallbackWrapper.className = 'fallback-card';
+                    
+                    fallbackWrapper.innerHTML = `
+                        <div class="fallback-title">⚠️ Environment Sandbox Extraction Safe-Box</div>
+                        <p style="margin: 0 0 10px 0; font-size: 0.78rem; color: var(--text-muted); line-height:1.3;">
+                            Your current browser runtime environment has restricted direct disk triggers. Select the compiled session data block below to copy manually:
+                        </p>
+                        <textarea class="fallback-textarea" id="fallbackContent" readonly></textarea>
+                    `;
+                    
+                    fallbackAnchor.appendChild(fallbackWrapper);
+                }
+                
+                const fallbackContent = document.getElementById('fallbackContent');
+                fallbackContent.value = fileContent;
+                fallbackContent.select();
+                
+                alert("Security Extraction Notice: Direct file download restricted by browser host. Data compiled safely inside the tactical extraction safe-box at the bottom of your dashboard!");
+            }
+        } else {
+            showToast("Extraction sequence halted.");
+        }
+    });
+
+    function showToast(message) {
+        toast.textContent = message;
+        toast.style.display = 'block';
+        setTimeout(() => {
+            toast.style.display = 'none';
+        }, 2500);
+    }
+</script>
+</body>
+</html>
